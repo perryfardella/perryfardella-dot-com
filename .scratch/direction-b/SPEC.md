@@ -168,11 +168,19 @@ export function isTopicSlug(value: unknown): value is TopicSlug
 
 ```ts
 type Post = { slug; title; date; updated?; description; topic: TopicSlug; readingTime: string; content: string; draft: boolean }
-export function getPosts(opts?: { topic?: TopicSlug }): Post[]   // newest first; drafts only when NODE_ENV !== "production"
-export function getPost(slug: string): Post | undefined
+type PostSource = { dir?: string; includeDrafts?: boolean }   // defaults: content/writing; drafts included unless NODE_ENV === "production"
+export function getPosts(opts?: PostSource & { topic?: TopicSlug; limit?: number }): Post[]   // newest first
+export function getPost(slug: string, opts?: PostSource): Post | undefined
+export function getRelatedPosts(slug: string, n: number, opts?: PostSource): Post[]
 ```
 
-**Internal seam:** a pure `parsePost(filename, raw): Post` that throws `InvalidPostError` naming the file and every bad field. Tests cover `parsePost` plus a fixture directory. The filesystem read is the only adapter.
+- **The options are the whole interface.** Tests pass a fixture `dir` and an explicit `includeDrafts`, so they cross the same seam the pages use. Parsing and validation stay private: there's no exported `parsePost`.
+- **Errors:** any invalid post makes `getPosts` and `getPost` throw `InvalidPostError`, naming the file and every bad field, so the build fails.
+- **`getRelatedPosts`:** other posts from the same topic first, newest first, then the newest posts from other topics to fill up to `n`. It never includes the post itself and returns fewer than `n` (or none) when there aren't enough.
+- **Page usage:**
+  - home "Recent posts" uses `getPosts({ limit: 3 })`
+  - the Writing page uses `getPosts({ topic })` and splits it into the first post (featured) and the rest
+  - "Keep reading" uses `getRelatedPosts(slug, 2)`
 
 **Frontmatter rules:**
 - **Required:** `title`, `date` (YYYY-MM-DD), `description`, `topic` (a `TopicSlug`).
@@ -180,9 +188,9 @@ export function getPost(slug: string): Post | undefined
 - Any other problem fails the build.
 - Reading time is words ÷ 200, rounded up, shown as "N min read".
 
-### `lib/redirects.ts`
+### Redirects
 
-Exports the redirect list that `next.config.ts` spreads into `redirects()`. Tests cover its shape.
+Put the one redirect directly in `next.config.ts`: `/blog/:slug` → `/writing/:slug`, `permanent: true`. No module and no unit test: a `curl` against `pnpm start` checks it.
 
 ### `lib/work.ts` — typed case-study data and the career timeline
 
@@ -196,26 +204,28 @@ export const CAREER: readonly CareerEntry[]   // used by Work ("Before I went in
 
 The case pages are TSX built from shared section components that read this data. They are not MDX.
 
-### `lib/contact.ts` — pure, no React and no fetch
+### `lib/contact.ts` — one function, no React, every dependency passed in
 
 ```ts
 type ContactInput = { name; business; email; message; botcheck: string }
-type CheckResult =
-  | { kind: "ok"; payload: Web3FormsPayload }
+type ContactDeps = { renderedAt: number; now: number; accessKey: string | undefined; fetch: typeof fetch }
+type ContactOutcome =
+  | { kind: "sent"; firstName: string }
   | { kind: "invalid"; errors: Partial<Record<"name"|"email"|"message", string>> }
-  | { kind: "spam" }
-export function checkSubmission(input: ContactInput, timing: { renderedAt: number; now: number }): CheckResult
-export async function sendSubmission(payload: Web3FormsPayload, fetchImpl: typeof fetch = fetch): Promise<{ ok: boolean }>
+  | { kind: "failed" }
+export async function submitContact(input: ContactInput, deps: ContactDeps): Promise<ContactOutcome>
 ```
 
-- **Spam:** `spam` means the honeypot was filled or the form was submitted less than 3000ms after it rendered. The UI shows the normal sent state and sends nothing, so bots learn nothing.
+- **The form never sees spam.** When the honeypot is filled, or the form is submitted less than 3000ms after it rendered, the function returns `sent` and calls no fetch, so bots learn nothing.
+- **`failed`** covers a missing `accessKey`, a fetch that throws, a non-2xx response and `success: false` in the body.
+- **The form's job** is to pass `process.env.NEXT_PUBLIC_WEB3FORMS_KEY`, `Date.now()` and `fetch`, then map the outcome to a UI state.
 - **Validation:**
   - name, email and message are required;
   - email needs a basic `x@y.z` shape;
   - business is optional;
   - trim everything.
 - **Payload sent to Web3Forms:**
-  - `access_key`: `process.env.NEXT_PUBLIC_WEB3FORMS_KEY`
+  - `access_key`: `deps.accessKey`
   - `subject`: "New enquiry from {name} · {business}". Leave out " · {business}" when business is empty.
   - `from_name`: "perryfardella.com"
   - `replyto`: the submitted email
@@ -263,7 +273,7 @@ export async function sendSubmission(payload: Web3FormsPayload, fetchImpl: typeo
 
 - Vitest, unit tests only, added with pnpm.
 - Work test-first with the `tdd` skill: one red-green slice at a time, testing through each module's interface.
-- **What to test:** `topics`, `posts` (`parsePost` and the fixture dir), `redirects`, `contact` and `buildRss`.
+- **What to test:** `topics`, `posts` (through `getPosts`, `getPost` and `getRelatedPosts` against fixture dirs), `submitContact` (with a fake fetch) and `buildRss`. Every test goes through the module's interface.
 - No component tests.
 
 ## Visual check, required to finish any page

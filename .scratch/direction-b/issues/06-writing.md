@@ -18,7 +18,7 @@
      - post header: back link, topic chip, title, description, author, date and reading time
      - MDX body styled per the Post board, with `rehype-pretty-code` restyled to match the board's code block
      - the CTA
-     - "Keep reading": two other posts, hidden if there are none
+     - "Keep reading": `getRelatedPosts(slug, 2)`, hidden if it returns none
      - ContactSection: "Yes, you. What's slowing you down?"
 3. **Verify both real posts render in dev** (they're drafts). In a prod build, `/writing` shows the empty state.
 

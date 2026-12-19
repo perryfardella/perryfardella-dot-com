@@ -14,7 +14,7 @@
    - `ProcessSteps` ("Working with me, step by step")
    - `AboutTeaser` ("Why an accountant builds software", with credentials)
    - `PostList`
-3. Build `app/page.tsx`: hero → How I can help (band) → Recent client projects (`#work`) → step by step → Why an accountant (band) → Recent posts (hidden with no posts) → ContactSection ("Yes, you. What's slowing you down?").
+3. Build `app/page.tsx`: hero → How I can help (band) → Recent client projects (`#work`) → step by step → Why an accountant (band) → Recent posts (`getPosts({ limit: 3 })`, hidden with no posts) → ContactSection ("Yes, you. What's slowing you down?").
 4. **Assets:**
    - the hero photo and the screenshot images used on Warm
    - process them as in ticket 03
