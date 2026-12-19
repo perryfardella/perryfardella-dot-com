@@ -18,7 +18,7 @@ Use the `tdd` skill throughout. The interfaces are specified in `../SPEC.md` und
    - **Keep `draft: true` on both.**
    - Note for Perry: the tax post says "fifteen years as a CPA", but the canvas says 13 years across tax and software. Flag this in the ticket's report and don't change the post.
 4. **Redirect:** add `/blog/:slug` → `/writing/:slug` (`permanent: true`) directly in `next.config.ts`. No module and no unit test.
-5. Delete `app/blog/` (ticket 07 builds the new post route).
+5. Delete `app/blog/` (ticket 06 builds the new post route).
 6. Point any remaining imports at the new API.
 
 ## Done when
